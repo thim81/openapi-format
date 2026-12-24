@@ -1,5 +1,9 @@
 ## unreleased
 
+- Overlay: support explicit 1.2.x definitions with reusable actions, `$self` URI resolution, and stricter action semantics while preserving existing 1.0.x, 1.1.x, and unversioned behavior.
+- Overlay 1.2: execute mixed and multiple-filter JSONPath selector lists using the existing jsonpathly dependency.
+- Overlay 1.2: unify singleton/list RFC function and comparison semantics, fix descendant array selection, exclude inherited members, accept segment whitespace, and guard against HTTP host identity rewrites.
+
 ## [1.34.0] - 2026-10-09
 
 - CLI: configurable YAML block scalar styles (#240)

@@ -12,6 +12,26 @@ async function verifyTypes() {
   await openapiFormat.openapiGenerate(document, {});
   await openapiFormat.openapiChangeCase(document, {});
   await openapiFormat.openapiOverlay(document, {overlaySet: {actions: []}});
+  const reusable: openapiFormat.OpenAPIOverlayReusableAction = {
+    fields: {update: {description: 'Shared documentation'}}
+  };
+  const reference: openapiFormat.OpenAPIOverlayActionReference = {
+    $ref: '#/components/actions/docs',
+    target: '$.info',
+    description: 'Local description'
+  };
+  const overlay12: openapiFormat.OpenAPIOverlay12Document = {
+    overlay: '1.2.0',
+    $self: 'https://example.com/docs.overlay.yaml',
+    info: {title: 'Docs', version: '1.0.0'},
+    extends: './openapi.yaml',
+    components: {actions: {docs: reusable}},
+    actions: [reference, {target: '$.info.title', update: 'New'}]
+  };
+  await openapiFormat.openapiOverlay(document, {
+    overlaySet: overlay12,
+    overlayBaseUri: 'https://example.com/docs.yaml'
+  });
   await openapiFormat.openapiSplit(document, {output: 'test/_split/snap.yaml'});
   await openapiFormat.openapiConvertVersion(document, {convertTo: '3.1'});
   await openapiFormat.openapiRename(document, {rename: 'renamed'});

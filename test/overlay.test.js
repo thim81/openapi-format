@@ -420,7 +420,7 @@ describe('openapi-format CLI overlay tests', () => {
     expect(result.data.info.description).toBeUndefined();
     expect(result.resultData.totalUsedActions).toBe(0);
     expect(consoleSpy).toHaveBeenCalledWith(
-      'Unsupported overlay version "2.0.0". Supported versions are 1.0.x and 1.1.x.'
+      'Unsupported overlay version "2.0.0". Supported versions are 1.0.x, 1.1.x, and 1.2.x.'
     );
     consoleSpy.mockRestore();
   });

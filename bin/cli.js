@@ -5,8 +5,20 @@ const program = require('../utils/command');
 const {infoTable, infoOut, logOut, debugOut} = require('../utils/logging');
 const {stringify} = require('../openapi-format');
 const {resolveConvertTargetVersion} = require('../utils/convert');
+const {isOverlay12} = require('../utils/overlay12');
+const {resolveOverlayExtends, validateOverlayDocumentUris} = require('../utils/overlay-uri');
 const fs = require('fs');
 const path = require('path');
+
+function resolveOverlayInput(options) {
+  if (isOverlay12(options.overlaySet.overlay)) return resolveOverlayExtends(options.overlaySet, options);
+  const extendsRef = options.overlaySet.extends;
+  const isRemote =
+    typeof extendsRef === 'string' && (extendsRef.startsWith('http://') || extendsRef.startsWith('https://'));
+  if (isRemote) return extendsRef;
+  const baseDir = options.overlayFile ? path.dirname(path.resolve(options.overlayFile)) : process.cwd();
+  return path.isAbsolute(extendsRef) ? extendsRef : path.resolve(baseDir, extendsRef);
+}
 
 // CLI Helper - increase verbosity
 function increaseVerbosity(dummyValue, previous) {
@@ -221,19 +233,25 @@ async function run(oaFile, options) {
     }
   }
 
+  if (isOverlay12(options?.overlaySet?.overlay)) {
+    try {
+      validateOverlayDocumentUris(options.overlaySet);
+    } catch (error) {
+      console.error(`Overlay file error - ${error.message}`);
+      process.exit(1);
+    }
+  }
+
   // Allow missing input file if overlay extends is provided
   if (!oaFile) {
     const hasOverlay = !!options?.overlaySet;
     const extendsRef = options?.overlaySet?.extends;
-    if (extendsRef) {
-      // Resolve local relative paths against the overlay file location
-      const isRemote =
-        typeof extendsRef === 'string' && (extendsRef.startsWith('http://') || extendsRef.startsWith('https://'));
-      if (isRemote) {
-        oaFile = extendsRef;
-      } else {
-        const baseDir = options?.overlayFile ? path.dirname(path.resolve(options.overlayFile)) : process.cwd();
-        oaFile = path.isAbsolute(extendsRef) ? extendsRef : path.resolve(baseDir, extendsRef);
+    if (extendsRef || (isOverlay12(options?.overlaySet?.overlay) && extendsRef !== undefined)) {
+      try {
+        oaFile = resolveOverlayInput(options);
+      } catch (error) {
+        console.error(`Overlay file error - ${error.message}`);
+        process.exit(1);
       }
       infoOut(`- Input file (extends):\t${oaFile}`);
     } else {
@@ -267,17 +285,13 @@ async function run(oaFile, options) {
   } catch (err) {
     // If input file missing but overlay extends is present, fallback to extends
     const extendsRef = options?.overlaySet?.extends;
-    if (err.code === 'ENOENT' && extendsRef) {
-      const isRemote =
-        typeof extendsRef === 'string' && (extendsRef.startsWith('http://') || extendsRef.startsWith('https://'));
-      if (isRemote) {
-        oaFile = extendsRef;
-      } else {
-        const baseDir = options?.overlayFile ? path.dirname(path.resolve(options.overlayFile)) : process.cwd();
-        oaFile = path.isAbsolute(extendsRef) ? extendsRef : path.resolve(baseDir, extendsRef);
-      }
-      infoOut(`- Input file (extends):\t${oaFile}`);
+    if (
+      err.code === 'ENOENT' &&
+      (extendsRef || (isOverlay12(options?.overlaySet?.overlay) && extendsRef !== undefined))
+    ) {
       try {
+        oaFile = resolveOverlayInput(options);
+        infoOut(`- Input file (extends):\t${oaFile}`);
         resObj = await openapiFormat.parseFile(oaFile, fileOptions);
         input = resObj;
       } catch (err2) {

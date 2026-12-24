@@ -107,7 +107,12 @@ Template resolves against operation context using internal parse template utilit
 
 Notable behavior:
 - If no input file is provided and overlay includes `extends`, CLI uses that value as effective input.
-- Local `extends` is resolved relative to overlay file directory.
+- Overlay 1.0.x, 1.1.x, and missing/blank versions retain existing behavior; local `extends` resolves relative to the overlay file directory.
+- Explicit Overlay 1.2.x enables reusable `components.actions` references and resolves `extends` against `$self` or the overlay retrieval URI. `$self` and `extends` cannot contain fragments.
+- Reusable modifiers are nested in `fields`; the reference supplies `target` and may override action fields. Only fragment-only references into `components.actions` are supported.
+- Overlay 1.2 uses RFC JSONPath without legacy array `.length` access, concatenates nested arrays, and rejects incompatible merge types and mixed target categories. Zero target matches succeed without changes.
+- Overlay 1.2 supports mixed and multiple-filter selector lists, preserving their order and duplicate matches through a jsonpathly-backed adapter.
+- Inline Overlay 1.2 configuration can supply `overlayBaseUri`; absent a base URI or overlay file, resolution uses the current directory.
 - CLI reports action usage summary and unused actions in verbose logs.
 
 ## Convert and rename

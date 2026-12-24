@@ -1,4 +1,7 @@
 const {paths: jsonPathPaths} = require('jsonpathly');
+const {applyOverlay12, isOverlay12} = require('./overlay12');
+const {validateRfcJsonPath} = require('./overlay-jsonpath');
+const {resolveSelectorPaths} = require('./overlay-selectors');
 
 /**
  * Applies an overlay to an OpenAPI Specification (OAS).
@@ -11,12 +14,16 @@ async function openapiOverlay(oaObj, options) {
   const overlayDoc = options?.overlaySet;
   const overlayVersion = overlayDoc?.overlay;
 
+  if (isOverlay12(overlayVersion)) {
+    return applyOverlay12(oaObj, overlayDoc, (root, query) => resolveJsonPath(root, query, true));
+  }
+
   let unusedActions = [...(overlayDoc?.actions || [])]; // Track unused actions
   let totalActions = overlayDoc?.actions?.length || 0; // Total actions provided
   let usedActions = []; // Initialize usedActions array
 
   if (!isSupportedOverlayVersion(overlayVersion)) {
-    console.error(`Unsupported overlay version "${overlayVersion}". Supported versions are 1.0.x and 1.1.x.`);
+    console.error(`Unsupported overlay version "${overlayVersion}". Supported versions are 1.0.x, 1.1.x, and 1.2.x.`);
     return {
       data: oaObj,
       resultData: {
@@ -341,7 +348,12 @@ function isPrimitiveLike(value) {
  * @param {string} path - The JSONPath expression.
  * @returns {Array} - An array of matching nodes, each with { parent, key, value }.
  */
-function resolveJsonPath(obj, path) {
+function resolveJsonPath(obj, path, strict = false) {
+  if (strict) {
+    const tree = validateRfcJsonPath(path);
+    const readNode = matchPath => resolveNodeFromNormalizedPath(obj, matchPath, true);
+    return resolveSelectorPaths(tree, readNode).map(readNode);
+  }
   if (typeof path !== 'string' || !path.startsWith('$') || obj == null || obj.length === 0) {
     return [];
   }
@@ -392,11 +404,11 @@ function normalizeJsonPathForEngine(path) {
  * @param {string} normalizedPath - RFC 9535 normalized path (e.g. $['a'][0]['b']).
  * @returns {{ value: any, parent: any, key: string|number|undefined }}
  */
-function resolveNodeFromNormalizedPath(obj, normalizedPath) {
-  const segments = parseNormalizedPath(normalizedPath);
+function resolveNodeFromNormalizedPath(obj, normalizedPath, strict = false) {
+  const segments = parseNormalizedPath(normalizedPath, strict);
 
   if (segments.length === 0) {
-    return {value: obj, parent: undefined, key: undefined};
+    return {value: obj, parent: undefined, key: undefined, ...(strict ? {segments} : {})};
   }
 
   const key = segments[segments.length - 1];
@@ -409,7 +421,8 @@ function resolveNodeFromNormalizedPath(obj, normalizedPath) {
   return {
     value: parent?.[key],
     parent,
-    key
+    key,
+    ...(strict ? {segments} : {})
   };
 }
 
@@ -419,7 +432,7 @@ function resolveNodeFromNormalizedPath(obj, normalizedPath) {
  * @param {string} normalizedPath - Normalized path string.
  * @returns {Array<string|number>}
  */
-function parseNormalizedPath(normalizedPath) {
+function parseNormalizedPath(normalizedPath, strict = false) {
   if (normalizedPath === '$') {
     return [];
   }
@@ -447,7 +460,15 @@ function parseNormalizedPath(normalizedPath) {
           if (i >= normalizedPath.length) {
             throw new Error(`Invalid normalized path: ${normalizedPath}`);
           }
-          token += normalizedPath[i];
+          if (strict && normalizedPath[i] === 'u') {
+            token += String.fromCharCode(parseInt(normalizedPath.slice(i + 1, i + 5), 16));
+            i += 4;
+          } else if (strict) {
+            const escapes = {b: '\b', f: '\f', n: '\n', r: '\r', t: '\t'};
+            token += escapes[normalizedPath[i]] ?? normalizedPath[i];
+          } else {
+            token += normalizedPath[i];
+          }
           i++;
           continue;
         }

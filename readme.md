@@ -1269,6 +1269,54 @@ Notes:
   - `copy` must be a JSONPath string and resolve to exactly one source node.
   - Legacy overlays using `copy: true` with `from` remain supported for compatibility, but new overlays should use `copy: "$.source.path"`.
 
+### Overlay 1.2 support and compatibility
+
+An explicit `overlay: 1.2.x` declaration enables [Overlay 1.2](https://spec.openapis.org/overlay/v1.2.0.html) behavior.
+Definitions declaring `1.0.x` or `1.1.x`, and definitions with a missing or blank version, keep their existing behavior.
+
+Overlay 1.2 adds reusable actions under `components.actions`. Modifiers belong inside `fields`; the reusable definition must not provide `fields.target`. Each reference supplies its own `target` and can override action fields, including `description`:
+
+```yaml
+overlay: 1.2.0
+info:
+  title: Shared response documentation
+  version: 1.0.0
+$self: ./overlays/docs.overlay.yaml
+extends: ../openapi.yaml
+components:
+  actions:
+    notFound:
+      description: Shared error response
+      fields:
+        update:
+          '404':
+            description: Not Found
+actions:
+  - $ref: '#/components/actions/notFound'
+    target: "$.paths['/pets'].get.responses"
+  - $ref: '#/components/actions/notFound'
+    target: "$.paths['/users'].get.responses"
+    description: Document missing users
+```
+
+References must be fragment-only JSON Pointers into `components.actions`. Encode `/` as `~1` and `~` as `~0` in component names. Update payloads containing OpenAPI `$ref` values are copied as data.
+
+For 1.2, `$self` establishes the overlay's base URI. A relative `$self` is first resolved against the overlay file's retrieval URI; `extends` is then resolved against that base. Without `$self`, the retrieval URI is the base. Both `$self` and `extends` must be URI references without fragments. Use percent encoding for spaces in URI paths. For inline configuration, `overlayBaseUri` supplies a base URI; otherwise resolution uses the overlay file location or the current directory.
+
+An explicit input file can supply a target whose `$self` identifies the `extends` URI, including an identifier such as a URN. Automatic loading from `extends` supports file and HTTP(S) URIs; other schemes require an input file.
+URI forms that the loader would rewrite, such as percent-encoded dot segments or `https:relative-path`, also require an explicit input file so that a different document is not loaded silently.
+
+Additional semantics apply only to 1.2 definitions:
+
+- Nested arrays concatenate, including parameter arrays; matching parameters are not deduplicated.
+- Incompatible nested merge types and selections mixing objects, arrays, and primitives report an error before modifying that action's targets.
+- `remove: true` suppresses `update` and `copy`; `remove: false` is accepted. When both `update` and `copy` are present, each suppresses the other.
+- Actions selecting zero target nodes succeed without changing the document and count as used. Invalid actions report a diagnostic, count as unused, and leave subsequent actions eligible to run.
+- JSONPath uses RFC 9535 semantics without the legacy array `.length` compatibility shortcut. Use `length()` in filter expressions instead.
+- Selector lists can combine indexes, slices, names, wildcards, and filters, including multiple filters such as `$.values[0,?@ == 2]`. Selector order and duplicate matches are preserved, including in nested filter queries. This 1.2 handling uses the existing `jsonpathly` dependency.
+- Singleton and list queries share the same 1.2 evaluator. `count()` counts selected nodes, `value()` retains their values, and string lengths/comparisons use Unicode scalar values. Descendant filters and slices visit array elements as well as object members; selection checks own properties. RFC whitespace between path segments is supported.
+- The legacy `copy: true` / `from` form remains available for older definitions; 1.2 requires a JSONPath string in `copy`.
+
 ## CLI generate usage
 
 - Generate OpenAPI elements and saves it as a new file

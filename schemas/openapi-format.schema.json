@@ -276,7 +276,7 @@
       "properties": {
         "overlay": {
           "type": "string",
-          "description": "Overlay specification version (e.g. '1.0.0' or '1.1.0')."
+          "description": "Overlay specification version (1.0.x, 1.1.x, or 1.2.x). Only explicit 1.2.x enables reusable actions and $self resolution."
         },
         "info": {
           "type": "object",
@@ -294,11 +294,77 @@
         },
         "actions": {
           "type": "array",
-          "description": "Actions applied to the base document in order.",
-          "items": {"$ref": "#/$defs/OverlayAction"}
+          "description": "Actions applied to the base document in order."
         }
       },
       "required": ["actions"],
+      "if": {
+        "required": ["overlay"],
+        "properties": {"overlay": {"type": "string", "pattern": "^\\s*1\\.2\\.\\d+\\s*$"}}
+      },
+      "then": {
+        "required": ["info"],
+        "properties": {
+          "$self": {
+            "type": "string",
+            "pattern": "^[^#]*$",
+            "description": "Overlay identity and base URI. Must not contain a fragment."
+          },
+          "extends": {
+            "type": "string",
+            "pattern": "^[^#]*$",
+            "description": "Target document URI reference, resolved against $self or the overlay retrieval URI."
+          },
+          "info": {"required": ["title", "version"]},
+          "components": {
+            "type": "object",
+            "properties": {
+              "actions": {"type": "object", "additionalProperties": {"$ref": "#/$defs/OverlayReusableAction"}}
+            },
+            "additionalProperties": true
+          },
+          "actions": {
+            "minItems": 1,
+            "items": {"oneOf": [{"$ref": "#/$defs/Overlay12Action"}, {"$ref": "#/$defs/OverlayActionReference"}]}
+          }
+        }
+      },
+      "else": {"properties": {"actions": {"items": {"$ref": "#/$defs/OverlayAction"}}}},
+      "additionalProperties": true
+    },
+    "Overlay12Fields": {
+      "type": "object",
+      "properties": {
+        "target": {"type": "string", "pattern": "^\\$"},
+        "description": {"type": "string"},
+        "update": {"description": "Object to merge, array/items to append, or primitive replacement value."},
+        "copy": {"type": "string", "pattern": "^\\$"},
+        "remove": {"type": "boolean"}
+      },
+      "additionalProperties": true
+    },
+    "Overlay12Action": {
+      "allOf": [{"$ref": "#/$defs/Overlay12Fields"}],
+      "required": ["target"],
+      "not": {"required": ["$ref"]}
+    },
+    "OverlayReusableAction": {
+      "type": "object",
+      "properties": {
+        "description": {"type": "string"},
+        "fields": {
+          "allOf": [{"$ref": "#/$defs/Overlay12Fields"}],
+          "not": {"required": ["target"]}
+        }
+      },
+      "additionalProperties": true
+    },
+    "OverlayActionReference": {
+      "allOf": [{"$ref": "#/$defs/Overlay12Fields"}],
+      "properties": {
+        "$ref": {"type": "string", "pattern": "^#/components/actions/([^/~]|~[01])*$"}
+      },
+      "required": ["$ref", "target"],
       "additionalProperties": true
     }
   },
@@ -342,6 +408,10 @@
       "minLength": 1,
       "maxLength": 4096,
       "description": "Path to an OpenAPI Overlay document."
+    },
+    "overlayBaseUri": {
+      "type": "string",
+      "description": "Base URI for an inline Overlay 1.2 document. Defaults to overlayFile's retrieval URI, or a cwd-based file URI."
     },
     "configFile": {
       "type": "string",

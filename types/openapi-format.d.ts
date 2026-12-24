@@ -133,6 +133,34 @@ declare module 'openapi-format' {
     [key: `x-${string}`]: unknown;
   }
 
+  export interface OpenAPIOverlay12Action extends Omit<OpenAPIOverlayAction, 'copy' | 'from'> {
+    copy?: string;
+    from?: never;
+  }
+
+  export interface OpenAPIOverlayReusableAction {
+    description?: string;
+    fields?: Partial<Omit<OpenAPIOverlay12Action, 'target'>> & {target?: never};
+    [key: `x-${string}`]: unknown;
+  }
+
+  export interface OpenAPIOverlayActionReference extends OpenAPIOverlay12Action {
+    $ref: `#/components/actions/${string}`;
+  }
+
+  export interface OpenAPIOverlay12Document {
+    overlay: `1.2.${number}`;
+    $self?: string;
+    info: OpenAPIOverlayDocumentInfo;
+    extends?: string;
+    components?: {
+      actions?: Record<string, OpenAPIOverlayReusableAction>;
+      [key: `x-${string}`]: unknown;
+    };
+    actions: (OpenAPIOverlay12Action | OpenAPIOverlayActionReference)[];
+    [key: `x-${string}`]: unknown;
+  }
+
   export interface OpenAPIOverlayDocumentInfo {
     title?: string;
     version?: string;
@@ -141,13 +169,19 @@ declare module 'openapi-format' {
   }
 
   export interface OpenAPIOverlayOptions {
-    overlaySet: {
-      overlay?: string;
-      info?: OpenAPIOverlayDocumentInfo;
-      extends?: string;
-      actions: OpenAPIOverlayAction[];
-      [key: string]: unknown;
-    };
+    overlaySet:
+      | OpenAPIOverlay12Document
+      | {
+          overlay?: string;
+          info?: OpenAPIOverlayDocumentInfo;
+          extends?: string;
+          $self?: string;
+          components?: OpenAPIOverlay12Document['components'];
+          actions: (OpenAPIOverlayAction | OpenAPIOverlayActionReference)[];
+          [key: string]: unknown;
+        };
+    /** Base URI for resolving an inline Overlay 1.2 document's relative references. */
+    overlayBaseUri?: string;
     [key: string]: unknown;
   }
 
@@ -219,7 +253,10 @@ declare module 'openapi-format' {
   export function readFile(filePath: string, options?: ParseOptions): Promise<string>;
   export function parseFile(filePath: string, options?: ParseOptions): Promise<JsonObject | string | SyntaxError>;
   export function parseString(input: string, options?: ParseOptions): Promise<JsonObject | string | SyntaxError>;
-  export function stringify<T extends Record<string, unknown>>(document: T, options?: WriteFileOptions): Promise<string>;
+  export function stringify<T extends Record<string, unknown>>(
+    document: T,
+    options?: WriteFileOptions
+  ): Promise<string>;
   export function writeFile(filePath: string, data: Record<string, unknown>, options?: WriteFileOptions): Promise<void>;
   export function detectFormat(input: string): Promise<'json' | 'yaml' | 'unknown'>;
   export function analyzeOpenApi(oaObj: OpenApiDocument): AnalyzeOpenApiResult;
