@@ -53,6 +53,8 @@ function setInObject(obj, key, value, index) {
 function convertNullable(obj) {
   if (!isObject(obj)) return obj;
   if (obj.nullable === undefined) return obj;
+  // A "properties" map can hold a property that is called "nullable"; its value is a schema, not a flag
+  if (typeof obj.nullable === 'object' && obj.nullable !== null) return obj;
 
   let dto = JSON.parse(JSON.stringify(obj)); // Deep copy of the object
   // Update for 3.1
