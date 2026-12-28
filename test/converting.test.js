@@ -344,6 +344,11 @@ describe('openapi-format CLI converting tests', () => {
       expect(res).toStrictEqual(obj);
     });
 
+    it.each([null, 'false', 0])('convertNullable - should ignore non-boolean nullable values (%p)', nullable => {
+      const obj = {type: 'string', nullable};
+      expect(convertNullable(obj)).toStrictEqual({type: 'string', nullable});
+    });
+
     it('openapiConvertVersion - should keep properties called type, example and nullable', async () => {
       const doc = {
         openapi: '3.0.3',
