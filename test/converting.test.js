@@ -13,6 +13,7 @@ const {
   convertTagGroups,
   setInObject
 } = require('../utils/convert');
+const {openapiConvertVersion} = require('../openapi-format');
 const {describe, it, expect} = require('@jest/globals');
 
 describe('openapi-format CLI converting tests', () => {
@@ -332,6 +333,49 @@ describe('openapi-format CLI converting tests', () => {
       expect(resTagDisplayName).toStrictEqual(obj);
       const resTagGroups = convertTagGroups(obj);
       expect(resTagGroups).toStrictEqual(obj);
+    });
+
+    it('util-convert - should not treat a property called nullable as the nullable flag', async () => {
+      const obj = {
+        type: {type: 'string'},
+        nullable: {type: 'boolean'}
+      };
+      const res = convertNullable(obj);
+      expect(res).toStrictEqual(obj);
+    });
+
+    it.each([null, 'false', 0])('convertNullable - should ignore non-boolean nullable values (%p)', nullable => {
+      const obj = {type: 'string', nullable};
+      expect(convertNullable(obj)).toStrictEqual({type: 'string', nullable});
+    });
+
+    it('openapiConvertVersion - should keep properties called type, example and nullable', async () => {
+      const doc = {
+        openapi: '3.0.3',
+        info: {title: 'Test', version: '1.0.0'},
+        paths: {},
+        components: {
+          schemas: {
+            Field: {
+              type: 'object',
+              properties: {
+                type: {type: 'string', enum: ['text']},
+                example: {type: 'string'},
+                nullable: {type: 'boolean'}
+              }
+            },
+            Plain: {type: 'string', nullable: true, example: 'x'}
+          }
+        }
+      };
+      const {data} = await openapiConvertVersion(doc, {convertTo: '3.1'});
+      const props = data.components.schemas.Field.properties;
+      expect(Object.keys(props)).toEqual(['type', 'example', 'nullable']);
+      expect(props.example).toStrictEqual({type: 'string'});
+      expect(props.nullable).toStrictEqual({type: 'boolean'});
+      expect(props.type).toStrictEqual({type: 'string', const: 'text'});
+      // the neighbouring ordinary schema is still converted
+      expect(data.components.schemas.Plain).toStrictEqual({type: ['string', 'null'], examples: ['x']});
     });
   });
 });

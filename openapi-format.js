@@ -1254,7 +1254,9 @@ async function openapiConvertVersion(oaObj, options) {
 
       // Change anyOf/oneOf/type > nullable
       node = convertNullable(node);
-      if (node.type) {
+      // A "properties" map can hold a property called "type" (a schema object); only a string or
+      // an array of strings in "type" marks a schema node
+      if (isString(node.type) || isArray(node.type)) {
         // Change type > example
         node = convertExample(node);
 

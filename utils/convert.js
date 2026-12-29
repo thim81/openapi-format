@@ -52,7 +52,7 @@ function setInObject(obj, key, value, index) {
  */
 function convertNullable(obj) {
   if (!isObject(obj)) return obj;
-  if (obj.nullable === undefined) return obj;
+  if (typeof obj.nullable !== 'boolean') return obj;
 
   let dto = JSON.parse(JSON.stringify(obj)); // Deep copy of the object
   // Update for 3.1
