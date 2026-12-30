@@ -1,5 +1,9 @@
 ## unreleased
 
+## [1.34.2] - 2026-12-30
+
+- Convert: Preserve properties named type, example and nullable (#246)
+
 ## [1.34.1] - 2026-12-24
 
 - CLI: Bump dependencies
