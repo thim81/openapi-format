@@ -41,7 +41,7 @@
     "api-ref-bundler": "^1.2.0",
     "case-anything": "2.1.10",
     "jsonpathly": "^4.0.0",
-    "neotraverse": "^0.6.18"
+    "neotraverse": "^1.0.2"
   },
   "devDependencies": {
     "jest": "^30.5.2",
