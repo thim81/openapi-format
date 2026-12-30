@@ -1,6 +1,6 @@
 ## unreleased
 
-## [1.34.2] - 2026-12-
+## [1.34.2] - 2026-12-30
 
 - Convert: Preserve properties named type, example and nullable (#246)
 - CLI: Bump dependencies TypeScript, API reference bundler, jsonpathly, neotraverse, openapi-types
