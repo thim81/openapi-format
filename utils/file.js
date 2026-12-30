@@ -3,7 +3,7 @@ const bundler = require('api-ref-bundler');
 const yaml = require('yaml');
 const http = require('http');
 const https = require('https');
-const {dirname} = require('path');
+const {dirname, resolve} = require('path');
 
 const COMMENT_TYPE = /** @type {const} */ ({
   INLINE_VALUE: 'inlineValue',
@@ -362,7 +362,15 @@ async function parseFile(filePath, options = {}) {
         return applyYamlValueFormatsMetadata(parsedRefContent, refOptions.yamlValueFormats || {});
       };
 
-      const onErrorHook = msg => {
+      const normalizeDocument = document =>
+        document.startsWith('http://') || document.startsWith('https://')
+          ? bundler.normalizeDocumentId(document)
+          : resolve(document);
+      const entryDocument = normalizeDocument(filePath);
+
+      const onErrorHook = (msg, _context, detail) => {
+        // Keep unresolved references within the entry document as the previous bundler did.
+        if (detail?.type === 'missing' && normalizeDocument(detail.document) === entryDocument) return;
         throw new Error(msg);
       };
 
