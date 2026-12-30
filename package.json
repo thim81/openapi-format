@@ -40,7 +40,7 @@
     "yaml": "^2.9.1",
     "api-ref-bundler": "^1.2.0",
     "case-anything": "2.1.10",
-    "jsonpathly": "^3.3.0",
+    "jsonpathly": "^4.0.0",
     "neotraverse": "^0.6.18"
   },
   "devDependencies": {

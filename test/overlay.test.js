@@ -713,6 +713,22 @@ describe('resolveJsonPathValue tests', () => {
     expect(result).toEqual(['value']);
   });
 
+  it('should select OpenAPI keys containing punctuation with RFC 9535 notation', () => {
+    const obj = {paths: {'/pets/{id}': {get: {summary: 'Get pet'}}}, info: {'x-internal': true}};
+    expect(resolveJsonPathValue(obj, "$.paths['/pets/{id}'].get.summary")).toEqual(['Get pet']);
+    expect(resolveJsonPathValue(obj, "$.info['x-internal']")).toEqual([true]);
+  });
+
+  it('should report nonstandard shorthand for hyphenated keys', () => {
+    const logError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(resolveJsonPathValue({info: {'x-internal': true}}, '$.info.x-internal')).toEqual([]);
+      expect(logError).toHaveBeenCalledWith(expect.stringContaining('Error resolving JSONPath'));
+    } finally {
+      logError.mockRestore();
+    }
+  });
+
   it('should handle filtering with conditions', () => {
     const obj = {items: [{id: 1}, {id: 2}, {id: 3}]};
     const result = resolveJsonPathValue(obj, '$.items[?(@.id==2)]');
