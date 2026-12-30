@@ -367,6 +367,7 @@ async function parseFile(filePath, options = {}) {
           ? bundler.normalizeDocumentId(document)
           : resolve(document);
       const entryDocument = normalizeDocument(filePath);
+
       const onErrorHook = (msg, _context, detail) => {
         // Keep unresolved references within the entry document as the previous bundler did.
         if (detail?.type === 'missing' && normalizeDocument(detail.document) === entryDocument) return;
