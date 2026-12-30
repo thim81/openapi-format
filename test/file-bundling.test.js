@@ -97,10 +97,7 @@ describe('file reference bundling', () => {
   });
 
   test.each([false, true])('preserves unresolved root references with relative path %s', async relative => {
-    const result = await bundleFiles(
-      {'root.json': root({A: {$ref: '#/components/schemas/Missing'}})},
-      relative
-    );
+    const result = await bundleFiles({'root.json': root({A: {$ref: '#/components/schemas/Missing'}})}, relative);
     expect(result.components.schemas.A).toEqual({$ref: '#/components/schemas/Missing'});
   });
 });
